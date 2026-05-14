@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MELHIQ GRAND | Luxury Dining Experience</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --primary-gold: #D4AF37;
+            --accent-pink: #FF69B4;
+            --luxury-blue: #0f172a;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            font-family: 'Inter', 'Noto Sans Ethiopic', sans-serif;
+            background: linear-gradient(135deg, #020617 0%, #1e1b4b 50%, #312e81 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+            scroll-behavior: smooth;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+        
+        .fade-in { animation: fadeIn 0.6s ease-out forwards; }
+        .glass { background: var(--glass-bg); backdrop-filter: blur(12px); border: 1px solid var(--glass-border); }
+        .gold-text { background: linear-gradient(to right, #BF953F, #FCF6BA, #B38728, #FBF5B7, #AA771C); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        
+        .skeleton {
+            background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+
+        .category-pill.active { background: var(--primary-gold); color: #000; transform: scale(1.05); }
+        .cart-drawer { transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        .cart-open .cart-drawer { transform: translateX(0); }
+        
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .item-card:hover { transform: translateY(-5px); border-color: var(--primary-gold); }
+
+        .status-pending { background: #ef4444; color: white; }
+        .status-ready { background: #eab308; color: black; }
+        .status-delivered { background: #22c55e; color: white; }
+
+        .cart-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: var(--accent-pink);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <header class="fixed top-0 w-full z-50 glass border-b border-white/10 px-4 py-3">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex flex-col">
+                <h1 class="text-2xl font-bold tracking-tighter gold-text">MELHIQ GRAND</h1>
+                <span class="text-[10px] uppercase tracking-[0.2em] text-slate-400">Luxury Dining & Lounge</span>
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <div id="connection-status" class="flex items-center gap-2 px-3 py-1 rounded-full bg-green-500/10 border border-green-500/20 text-[10px] text-green-400">
+                    <span class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span> LIVE
+                </div>
+                <button id="cart-toggle" class="relative p-2 rounded-full glass hover:bg-white/10 transition-all">
+                    <i class="fa-solid fa-utensils text-primary-gold text-xl"></i>
+                    <span id="cart-count" class="hidden cart-badge text-[10px] px-1.5 py-0.5 rounded-full font-bold">0</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="pt-24 pb-20 px-4 max-w-7xl mx-auto">
+        <section class="mb-8 fade-in">
+            <div class="relative group">
+                <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-pink-400 transition-colors"></i>
+                <input type="text" id="search-input" placeholder="Search for your favorites..." 
+                    class="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-4 focus:outline-none focus:ring-2 focus:ring-pink-500/50 transition-all text-slate-200">
+            </div>
+        </section>
+
+        <nav id="category-container" class="flex gap-3 overflow-x-auto no-scrollbar pb-6 sticky top-[72px] z-40 bg-transparent py-2 fade-in">
+        </nav>
+
+        <div class="flex justify-between items-center mb-6 text-sm text-slate-400 px-1">
+            <div id="results-count">Showing 0 items</div>
+            <select id="sort-select" class="bg-transparent border-none focus:ring-0 text-slate-200 cursor-pointer">
+                <option value="default">Sort: Recommended</option>
+                <option value="low-high">Price: Low to High</option>
+                <option value="high-low">Price: High to Low</option>
+                <option value="alpha">Alphabetical</option>
+            </select>
+        </div>
+
+        <div id="menu-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div class="skeleton h-64 rounded-3xl"></div>
+            <div class="skeleton h-64 rounded-3xl"></div>
+            <div class="skeleton h-64 rounded-3xl"></div>
+        </div>
+
+        <div id="empty-state" class="hidden flex-col items-center justify-center py-20 text-center">
+            <i class="fa-solid fa-plate-wheat text-6xl text-slate-700 mb-4"></i>
+            <h3 class="text-xl font-semibold text-slate-300">No items found</h3>
+            <p class="text-slate-500">Try adjusting your filters or search term</p>
+        </div>
+    </main>
+
+    <div id="cart-overlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] opacity-0 pointer-events-none transition-opacity duration-300"></div>
+    <div id="cart-drawer" class="fixed right-0 top-0 h-full w-full max-w-md bg-[#020617] border-l border-white/10 z-[70] translate-x-full cart-drawer flex flex-col">
+        <div class="p-6 border-b border-white/10 flex justify-between items-center">
+            <h2 class="text-xl font-bold flex items-center gap-2">
+                <i class="fa-solid fa-cart-shopping text-pink-500"></i> My Order
+            </h2>
+            <button id="cart-close" class="p-2 hover:bg-white/5 rounded-full text-slate-400">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+        </div>
+
+        <div id="cart-items" class="flex-grow overflow-y-auto p-6 space-y-4 no-scrollbar">
+            <div class="text-center py-10 text-slate-500">Your cart is empty. Start adding some deliciousness!</div>
+        </div>
+
+        <div class="p-6 border-t border-white/10 bg-slate-900/50">
+            <div class="grid grid-cols-2 gap-3 mb-4">
+                <div class="space-y-1">
+                    <label class="text-[10px] uppercase text-slate-400 font-bold ml-1">Table Number</label>
+                    <input type="text" id="table-num" placeholder="e.g. A1" class="w-full bg-white/5 border border-white/10 rounded-xl p-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary-gold">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] uppercase text-slate-400 font-bold ml-1">Payment</label>
+                    <select id="payment-method" class="w-full bg-white/5 border border-white/10 rounded-xl p-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary-gold">
+                        <option value="Cash">Cash</option>
+                        <option value="Telebirr">Telebirr</option>
+                        <option value="Bank Transfer">Bank Transfer</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="space-y-1 mb-6">
+                <label class="text-[10px] uppercase text-slate-400 font-bold ml-1">Note (Optional)</label>
+                <textarea id="order-note" placeholder="Any special requests?" class="w-full bg-white/5 border border-white/10 rounded-xl p-2 text-sm h-16 resize-none focus:outline-none focus:ring-1 focus:ring-primary-gold"></textarea>
+            </div>
+
+            <div class="flex justify-between items-end mb-6">
+                <div>
+                    <p class="text-slate-400 text-sm">Total Amount</p>
+                    <p id="total-price" class="text-3xl font-bold text-primary-gold">ETB 0.00</p>
+                </div>
+                <div class="text-right">
+                    <p class="text-[10px] text-slate-500 uppercase">Est. Time</p>
+                    <p class="text-xs text-green-400">15-25 mins</p>
+                </div>
+            </div>
+
+            <button id="place-order-btn" class="w-full bg-gradient-to-r from-pink-600 to-indigo-600 py-4 rounded-2xl font-bold text-white shadow-lg shadow-pink-500/20 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+                PLACE ORDER
+            </button>
+        </div>
+    </div>
+
+    <div id="success-modal" class="fixed inset-0 flex items-center justify-center z-[100] hidden">
+        <div class="absolute inset-0 bg-black/80 backdrop-blur-md"></div>
+        <div class="glass max-w-sm w-full m-4 p-8 rounded-3xl text-center relative z-10 scale-90 opacity-0 transition-all duration-300" id="success-content">
+            <div class="w-20 h-20 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-6">
+                <i class="fa-solid fa-check text-4xl text-green-500"></i>
+            </div>
+            <h2 class="text-2xl font-bold mb-2">Order Confirmed!</h2>
+            <p class="text-slate-400 mb-6" id="order-id-display">Your order #12345 is being prepared with care.</p>
+            <button onclick="app.closeSuccessModal()" class="w-full bg-white/10 hover:bg-white/20 py-3 rounded-xl font-medium transition-all">Close</button>
+        </div>
+    </div>
+
+    <div id="toast-container" class="fixed bottom-24 right-4 left-4 md:left-auto md:w-80 space-y-2 z-[90]"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-analytics.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyApRF7dM3C_ArFOJN3Xp3wE9pvxhAsZzN0",
+            authDomain: "esubalew-test-1.firebaseapp.com",
+            databaseURL: "https://esubalew-test-1-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "esubalew-test-1",
+            storageBucket: "esubalew-test-1.firebasestorage.app",
+            messagingSenderId: "452299021038",
+            appId: "1:452299021038:web:c8f3d97ec971e4e9cb31ff",
+            measurementId: "G-5NEK45YCZB"
+        };
+
+        const appState = {
+            menu: {},
+            cart: JSON.parse(localStorage.getItem('melhiq_cart')) || [],
+            activeCategory: 'All',
+            searchQuery: '',
+            sortBy: 'default',
+            isLoading: true
+        };
+
+        const firebaseApp = initializeApp(firebaseConfig);
+        const db = getDatabase(firebaseApp);
+        const analytics = getAnalytics(firebaseApp);
+
+        const app = {
+            init() {
+                this.bindEvents();
+                this.listenToMenu();
+                this.renderCart();
+                console.log("🚀 Melhiq Grand System Initialized");
+            },
+
+            bindEvents() {
+                // Debounced search for better performance
+                let searchTimer;
+                document.getElementById('search-input').addEventListener('input', (e) => {
+                    clearTimeout(searchTimer);
+                    searchTimer = setTimeout(() => {
+                        appState.searchQuery = e.target.value.toLowerCase();
+                        this.renderMenu();
+                    }, 200);
+                });
+
+                document.getElementById('sort-select').addEventListener('change', (e) => {
+                    appState.sortBy = e.target.value;
+                    this.renderMenu();
+                });
+
+                document.getElementById('cart-toggle').addEventListener('click', () => this.toggleCart(true));
+                document.getElementById('cart-close').addEventListener('click', () => this.toggleCart(false));
+                document.getElementById('cart-overlay').addEventListener('click', () => this.toggleCart(false));
+                document.getElementById('place-order-btn').addEventListener('click', () => this.handleOrderPlacement());
+
+                window.addEventListener('online', () => this.updateConnectionStatus(true));
+                window.addEventListener('offline', () => this.updateConnectionStatus(false));
+            },
+
+            updateConnectionStatus(online) {
+                const statusEl = document.getElementById('connection-status');
+                if (online) {
+                    statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span> LIVE';
+                    statusEl.className = "flex items-center gap-2 px-3 py-1 rounded-full bg-green-500/10 border border-green-500/20 text-[10px] text-green-400";
+                    this.showToast("Connected to server", "success");
+                } else {
+                    statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-red-500"></span> OFFLINE';
+                    statusEl.className = "flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/10 border border-red-500/20 text-[10px] text-red-400";
+                    this.showToast("Connection lost. Retrying...", "error");
+                }
+            },
+
+            listenToMenu() {
+                const menuRef = ref(db, 'menu');
+                onValue(menuRef, (snapshot) => {
+                    const data = snapshot.val();
+                    if (data) {
+                        appState.menu = data;
+                        appState.isLoading = false;
+                        this.renderCategories();
+                        this.renderMenu();
+                    } else {
+                        this.handleEmptyMenu();
+                    }
+                }, (error) => {
+                    console.error("Firebase Read Error:", error);
+                    this.showToast("Critical: Failed to load menu", "error");
+                    this.handleEmptyMenu();
+                });
+            },
+
+            handleEmptyMenu() {
+                appState.isLoading = false;
+                document.getElementById('menu-grid').innerHTML = '';
+                document.getElementById('empty-state').classList.remove('hidden');
+                document.getElementById('empty-state').classList.add('flex');
+            },
+
+            renderCategories() {
+                const container = document.getElementById('category-container');
+                const items = Object.values(appState.menu);
+                const categories = ['All', ...new Set(items.map(item => item.category).filter(Boolean))];
+                
+                container.innerHTML = categories.map(cat => `
+                    <button class="category-pill whitespace-nowrap px-6 py-2.5 rounded-2xl glass text-sm font-medium transition-all ${appState.activeCategory === cat ? 'active' : 'text-slate-400 hover:bg-white/10'}" 
+                        onclick="window.app.setCategory('${cat}')">
+                        ${cat}
+                    </button>
+                `).join('');
+            },
+
+            setCategory(cat) {
+                appState.activeCategory = cat;
+                this.renderCategories();
+                this.renderMenu();
+            },
+
+            renderMenu() {
+                const grid = document.getElementById('menu-grid');
+                const empty = document.getElementById('empty-state');
+                
+                let items = Object.entries(appState.menu).map(([id, data]) => ({ id, ...data }));
+
+                // Filter: Availability
+                items = items.filter(i => i.available !== false);
+
+                // Filter: Category
+                if (appState.activeCategory !== 'All') {
+                    items = items.filter(i => i.category === appState.activeCategory);
+                }
+
+                // Filter: Search
+                if (appState.searchQuery) {
+                    const q = appState.searchQuery;
+                    items = items.filter(i => 
+                        (i.name_en && i.name_en.toLowerCase().includes(q)) || 
+                        (i.name_am && i.name_am.toLowerCase().includes(q)) ||
+                        (i.category && i.category.toLowerCase().includes(q))
+                    );
+                }
+
+                // Sort
+                if (appState.sortBy === 'low-high') items.sort((a, b) => a.price - b.price);
+                else if (appState.sortBy === 'high-low') items.sort((a, b) => b.price - a.price);
+                else if (appState.sortBy === 'alpha') items.sort((a, b) => (a.name_en || '').localeCompare(b.name_en || ''));
+
+                document.getElementById('results-count').innerText = `Showing ${items.length} items`;
+
+                if (items.length === 0) {
+                    grid.innerHTML = '';
+                    empty.classList.remove('hidden');
+                    empty.classList.add('flex');
+                    return;
+                }
+
+                empty.classList.add('hidden');
+                empty.classList.remove('flex');
+
+                grid.innerHTML = items.map(item => `
+                    <div class="item-card glass rounded-3xl overflow-hidden group border border-white/5 transition-all duration-300 fade-in">
+                        <div class="relative h-48 overflow-hidden">
+                            <img src="${item.image || ''}" 
+                                 onerror="this.src='https://placehold.co/600x400/1e1b4b/D4AF37?text=${encodeURIComponent(item.name_en || 'Item')}'"
+                                 alt="${item.name_en || ''}" 
+                                 class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" 
+                                 loading="lazy">
+                            <div class="absolute top-3 left-3 bg-black/40 backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-bold text-primary-gold uppercase tracking-wider">
+                                ${item.category || ''}
+                            </div>
+                        </div>
+                        <div class="p-5">
+                            <div class="flex justify-between items-start mb-2">
+                                <div>
+                                    <h3 class="text-lg font-bold text-white group-hover:text-primary-gold transition-colors">${item.name_en || ''}</h3>
+                                    <p class="text-sm font-medium text-slate-400 mb-2">${item.name_am || ''}</p>
+                                </div>
+                                <span class="text-xl font-bold gold-text">ETB ${item.price}</span>
+                            </div>
+                            <p class="text-xs text-slate-500 line-clamp-2 mb-6 h-8">${item.description || 'No description available.'}</p>
+                            <button onclick="window.app.addToCart('${item.id}')" 
+                                class="w-full flex items-center justify-center gap-2 bg-white/5 hover:bg-primary-gold hover:text-black py-3 rounded-2xl font-bold transition-all duration-300 group/btn">
+                                <i class="fa-solid fa-plus text-xs group-hover/btn:rotate-90 transition-transform"></i> ADD TO ORDER
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            },
+
+            // ✅ FIXED: Complete addToCart method
+            addToCart(id) {
+                const item = appState.menu[id];
+                if (!item) return;
+
+                const existing = appState.cart.find(c => c.id === id);
+                if (existing) {
+                    existing.quantity += 1;
+                } else {
+                    appState.cart.push({
+                        id: id,
+                        name: item.name_en || '',
+                        name_en: item.name_en || '',
+                        name_am: item.name_am || '',
+                        price: Number(item.price || 0),
+                        image: item.image || '',
+                        quantity: 1,
+                        category: item.category || '',
+                        description: item.description || ''
+                    });
+                }
+
+                this.saveCart();
+                this.renderCart();
+                this.showToast(`${item.name_en} added to order`, "success");
+
+                // Badge pulse animation
+                const badge = document.getElementById('cart-count');
+                badge.classList.remove('animate-pulse');
+                void badge.offsetWidth;
+                badge.classList.add('animate-pulse');
+            },
+
+            updateQty(id, delta) {
+                const item = appState.cart.find(c => c.id === id);
+                if (!item) return;
+                
+                item.quantity += delta;
+                if (item.quantity <= 0) {
+                    appState.cart = appState.cart.filter(c => c.id !== id);
+                }
+                
+                this.saveCart();
+                this.renderCart();
+            },
+
+            saveCart() {
+                localStorage.setItem('melhiq_cart', JSON.stringify(appState.cart));
+            },
+
+            renderCart() {
+                const container = document.getElementById('cart-items');
+                const badge = document.getElementById('cart-count');
+                const totalEl = document.getElementById('total-price');
+                
+                if (appState.cart.length === 0) {
+                    container.innerHTML = `
+                        <div class="flex flex-col items-center justify-center py-10 opacity-40">
+                            <i class="fa-solid fa-cart-arrow-down text-5xl mb-4"></i>
+                            <p>No items in cart</p>
+                        </div>
+                    `;
+                    badge.classList.add('hidden');
+                    totalEl.innerText = "ETB 0.00";
+                    return;
+                }
+
+                badge.innerText = appState.cart.reduce((a, b) => a + b.quantity, 0);
+                badge.classList.remove('hidden');
+
+                container.innerHTML = appState.cart.map(item => `
+                    <div class="flex gap-4 glass p-3 rounded-2xl">
+                        <img src="${item.image}" 
+                             onerror="this.src='https://placehold.co/64x64/1e1b4b/D4AF37?text=Item'"
+                             class="w-16 h-16 rounded-xl object-cover flex-shrink-0">
+                        <div class="flex-grow min-w-0">
+                            <div class="flex justify-between items-start gap-2">
+                                <h4 class="font-bold text-sm truncate">${item.name}</h4>
+                                <span class="font-bold text-primary-gold text-sm flex-shrink-0">ETB ${(item.price * item.quantity).toLocaleString()}</span>
+                            </div>
+                            <div class="flex items-center justify-between mt-3">
+                                <div class="flex items-center gap-3 bg-white/5 rounded-lg px-2 py-1">
+                                    <button onclick="window.app.updateQty('${item.id}', -1)" class="w-6 h-6 hover:text-pink-500 transition-colors text-lg font-bold leading-none">-</button>
+                                    <span class="text-xs font-bold w-4 text-center">${item.quantity}</span>
+                                    <button onclick="window.app.updateQty('${item.id}', 1)" class="w-6 h-6 hover:text-green-500 transition-colors text-lg font-bold leading-none">+</button>
+                                </div>
+                                <button onclick="window.app.updateQty('${item.id}', -999)" class="text-slate-600 hover:text-red-400 transition-colors">
+                                    <i class="fa-solid fa-trash-can text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+
+                const total = appState.cart.reduce((a, b) => a + (b.price * b.quantity), 0);
+                totalEl.innerText = `ETB ${total.toLocaleString()}`;
+            },
+
+            toggleCart(show) {
+                const drawer = document.getElementById('cart-drawer');
+                const overlay = document.getElementById('cart-overlay');
+                if (show) {
+                    document.body.classList.add('cart-open');
+                    overlay.classList.replace('opacity-0', 'opacity-100');
+                    overlay.classList.replace('pointer-events-none', 'pointer-events-auto');
+                } else {
+                    document.body.classList.remove('cart-open');
+                    overlay.classList.replace('opacity-100', 'opacity-0');
+                    overlay.classList.replace('pointer-events-auto', 'pointer-events-none');
+                }
+            },
+
+            async handleOrderPlacement() {
+                const table = document.getElementById('table-num').value.trim();
+                const note = document.getElementById('order-note').value.trim();
+                const payment = document.getElementById('payment-method').value;
+                const btn = document.getElementById('place-order-btn');
+
+                if (appState.cart.length === 0) return this.showToast("Your cart is empty", "error");
+                if (!table) return this.showToast("Please enter a table number", "error");
+
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> PROCESSING...';
+
+                try {
+                    const digits = Math.floor(100000 + Math.random() * 900000);
+                    const orderId = `MQ-${digits}`;
+
+                    const orderData = {
+                        order_id: orderId,
+                        date: Date.now(),
+                        table: table,
+                        items: appState.cart,
+                        total: appState.cart.reduce((a, b) => a + (b.price * b.quantity), 0),
+                        status: 'PENDING',
+                        payment_method: payment,
+                        note: note
+                    };
+
+                    const orderRef = ref(db, `orders/${orderId}`);
+                    await set(orderRef, orderData);
+
+                    appState.cart = [];
+                    this.saveCart();
+                    this.renderCart();
+                    this.toggleCart(false);
+                    this.showSuccessModal(orderId);
+                    
+                } catch (error) {
+                    console.error("Order Error:", error);
+                    this.showToast("Order failed. Please try again.", "error");
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = 'PLACE ORDER';
+                }
+            },
+
+            showSuccessModal(id) {
+                const modal = document.getElementById('success-modal');
+                const content = document.getElementById('success-content');
+                document.getElementById('order-id-display').innerText = `Your order #${id} is being prepared with care.`;
+                
+                modal.classList.remove('hidden');
+                setTimeout(() => {
+                    content.classList.replace('scale-90', 'scale-100');
+                    content.classList.replace('opacity-0', 'opacity-100');
+                }, 10);
+            },
+
+            closeSuccessModal() {
+                const modal = document.getElementById('success-modal');
+                const content = document.getElementById('success-content');
+                content.classList.replace('scale-100', 'scale-90');
+                content.classList.replace('opacity-100', 'opacity-0');
+                setTimeout(() => modal.classList.add('hidden'), 300);
+            },
+
+            showToast(msg, type = "info") {
+                const container = document.getElementById('toast-container');
+                const toast = document.createElement('div');
+                const icon = type === 'success' ? 'circle-check' : (type === 'error' ? 'circle-exclamation' : 'circle-info');
+                const color = type === 'success' ? 'text-green-400' : (type === 'error' ? 'text-red-400' : 'text-blue-400');
+                
+                toast.className = `glass flex items-center gap-3 p-4 rounded-2xl border-l-4 ${type === 'success' ? 'border-green-500' : 'border-red-500'} fade-in shadow-2xl`;
+                toast.innerHTML = `
+                    <i class="fa-solid fa-${icon} ${color}"></i>
+                    <span class="text-sm font-medium">${msg}</span>
+                `;
+                
+                container.appendChild(toast);
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transform = 'translateX(20px)';
+                    toast.style.transition = 'all 0.3s ease';
+                    setTimeout(() => toast.remove(), 300);
+                }, 3000);
+            }
+        };
+
+        window.app = app;
+        window.onload = () => app.init();
+    </script>
+</body>
+</html>

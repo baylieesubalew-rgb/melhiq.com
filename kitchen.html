@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MELHIQ GRAND | Kitchen Display System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <style>
+        :root {
+            --bg-deep: #0f172a;
+            --glass-bg: rgba(30, 41, 59, 0.7);
+            --neon-pink: #f472b6;
+            --neon-gold: #fbbf24;
+            --accent-purple: #8b5cf6;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top left, #1e1b4b, #0f172a);
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        .neon-border-pending   { border-left: 4px solid #ef4444; }
+        .neon-border-preparing { border-left: 4px solid #f97316; }
+        .neon-border-ready     { border-left: 4px solid #eab308; }
+        .neon-border-delivered { border-left: 4px solid #22c55e; }
+
+        .pulse-alert { animation: pulse-red 2s infinite; }
+
+        @keyframes pulse-red {
+            0%   { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70%  { box-shadow: 0 0 0 15px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        .glow-gold { text-shadow: 0 0 10px rgba(251, 191, 36, 0.5); }
+
+        ::-webkit-scrollbar       { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
+
+        .grid-kds {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 1.5rem;
+        }
+
+        #audioOverlay { background: rgba(15, 23, 42, 0.95); z-index: 9999; }
+    </style>
+</head>
+<body class="p-4 md:p-6 lg:p-8">
+
+    <!-- Audio Unlock Overlay -->
+    <div id="audioOverlay" class="fixed inset-0 flex items-center justify-center transition-opacity duration-500">
+        <div class="glass-card p-10 rounded-3xl text-center max-w-md border border-yellow-500">
+            <div class="mb-6">
+                <i class="fas fa-utensils text-6xl text-yellow-500 animate-bounce"></i>
+            </div>
+            <h1 class="text-3xl font-extrabold mb-4 glow-gold">MELHIQ GRAND</h1>
+            <p class="text-slate-300 mb-8 uppercase tracking-widest text-sm">Kitchen Display System (KDS)</p>
+            <button onclick="unlockAudio()" class="bg-gradient-to-r from-yellow-500 to-amber-600 hover:from-yellow-400 hover:to-amber-500 text-white font-bold py-4 px-10 rounded-full transition-all transform hover:scale-105 active:scale-95 shadow-lg shadow-yellow-500/20">
+                INITIATE KITCHEN TERMINAL
+            </button>
+            <p class="mt-4 text-xs text-slate-500">Optimizing Audio & Real-time Engines...</p>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="mb-8">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+                <h1 class="text-2xl font-black text-white flex items-center gap-3">
+                    <span class="bg-yellow-500 p-2 rounded-lg text-slate-900"><i class="fas fa-fire"></i></span>
+                    <span class="tracking-tighter">MELHIQ GRAND <span class="text-yellow-500 font-light">KDS</span></span>
+                </h1>
+                <div class="flex items-center gap-4 mt-2 text-xs text-slate-400">
+                    <span id="liveClock"><i class="far fa-clock mr-1 text-yellow-500"></i> --:--:--</span>
+                    <span class="flex items-center gap-1">
+                        <span id="fbIndicator" class="w-2 h-2 rounded-full bg-red-500"></span>
+                        Firebase: <span id="fbStatus">Connecting...</span>
+                    </span>
+                    <span class="flex items-center gap-1">
+                        <span id="gsIndicator" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                        Sync: <span id="gsStatus">Idle</span>
+                    </span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3 glass-card p-2 rounded-2xl">
+                <button id="toggleMute" onclick="ui.toggleAudio()" class="w-10 h-10 rounded-xl hover:bg-slate-700/50 transition-colors flex items-center justify-center text-slate-300">
+                    <i class="fas fa-volume-up" id="muteIcon"></i>
+                </button>
+                <input type="range" min="0" max="1" step="0.1" value="0.7" onchange="audio.setVolume(this.value)" class="w-20 accent-yellow-500">
+                <div class="h-6 w-px bg-slate-700"></div>
+                <button onclick="ui.toggleFullscreen()" class="w-10 h-10 rounded-xl hover:bg-slate-700/50 transition-colors flex items-center justify-center text-slate-300">
+                    <i class="fas fa-expand"></i>
+                </button>
+                <div id="restStatus" class="px-4 py-1.5 rounded-xl bg-green-500/20 text-green-400 text-xs font-bold border border-green-500/30">
+                    <i class="fas fa-door-open mr-1"></i> OPEN
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Stats -->
+    <section class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 mb-8">
+        <div class="glass-card p-4 rounded-2xl border-l-4 border-slate-500 transition-transform hover:-translate-y-1">
+            <p class="text-[10px] text-slate-400 uppercase font-bold tracking-widest">Total Orders</p>
+            <h3 id="statTotal" class="text-2xl font-bold mt-1 text-white">0</h3>
+        </div>
+        <div class="glass-card p-4 rounded-2xl border-l-4 border-red-500 transition-transform hover:-translate-y-1">
+            <p class="text-[10px] text-red-400 uppercase font-bold tracking-widest">Pending</p>
+            <h3 id="statPending" class="text-2xl font-bold mt-1 text-white">0</h3>
+        </div>
+        <div class="glass-card p-4 rounded-2xl border-l-4 border-orange-500 transition-transform hover:-translate-y-1">
+            <p class="text-[10px] text-orange-400 uppercase font-bold tracking-widest">Preparing</p>
+            <h3 id="statPreparing" class="text-2xl font-bold mt-1 text-white">0</h3>
+        </div>
+        <div class="glass-card p-4 rounded-2xl border-l-4 border-yellow-500 transition-transform hover:-translate-y-1">
+            <p class="text-[10px] text-yellow-400 uppercase font-bold tracking-widest">Ready</p>
+            <h3 id="statReady" class="text-2xl font-bold mt-1 text-white">0</h3>
+        </div>
+        <div class="glass-card p-4 rounded-2xl border-l-4 border-blue-500 transition-transform hover:-translate-y-1">
+            <p class="text-[10px] text-blue-400 uppercase font-bold tracking-widest">Avg Prep Time</p>
+            <h3 id="statAvgTime" class="text-2xl font-bold mt-1 text-white">0m</h3>
+        </div>
+        <div class="glass-card p-4 rounded-2xl border-l-4 border-pink-500 transition-transform hover:-translate-y-1">
+            <p class="text-[10px] text-pink-400 uppercase font-bold tracking-widest">Efficiency</p>
+            <h3 id="statEfficiency" class="text-2xl font-bold mt-1 text-white">0%</h3>
+        </div>
+    </section>
+
+    <!-- Filters -->
+    <div class="flex flex-col md:flex-row gap-4 mb-6">
+        <div class="relative flex-1">
+            <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
+            <input type="text" id="searchInput" placeholder="Search Order ID, Table, or Items..."
+                class="w-full bg-slate-800/50 border border-slate-700 rounded-xl py-3 pl-12 pr-4 focus:outline-none focus:border-yellow-500 transition-all text-sm">
+        </div>
+        <div class="flex gap-2">
+            <select id="statusFilter" class="bg-slate-800/50 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-yellow-500">
+                <option value="ALL">All Active</option>
+                <option value="PENDING">Pending</option>
+                <option value="PREPARING">Preparing</option>
+                <option value="READY">Ready</option>
+                <option value="DELIVERED">History (Completed)</option>
+            </select>
+            <button onclick="ui.render()" class="bg-slate-800/50 border border-slate-700 rounded-xl px-4 text-slate-400 hover:text-white transition-colors">
+                <i class="fas fa-sync-alt"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- KDS Grid -->
+    <main id="kdsContainer" class="grid-kds">
+        <div class="col-span-full py-20 text-center opacity-50">
+            <i class="fas fa-spinner fa-spin text-4xl text-yellow-500 mb-4 block mb-4"></i>
+            <p>Initializing Real-time Connection...</p>
+        </div>
+    </main>
+
+    <div id="toastContainer" class="fixed bottom-6 right-6 z-[10000] flex flex-col gap-3 pointer-events-none"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+        import { getDatabase, ref, onValue, set, update } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyApRF7dM3C_ArFOJN3Xp3wE9pvxhAsZzN0",
+            authDomain: "esubalew-test-1.firebaseapp.com",
+            databaseURL: "https://esubalew-test-1-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "esubalew-test-1",
+            storageBucket: "esubalew-test-1.firebasestorage.app",
+            messagingSenderId: "452299021038",
+            appId: "1:452299021038:web:c8f3d97ec971e4e9cb31ff",
+            measurementId: "G-5NEK45YCZB"
+        };
+
+        const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzg7u33RXyRdm-dmYrl6_m3QcPNpMQZlO-iEMTXu9O2E_tLHRKIKRctFtCiReg2tiKtHQ/exec";
+
+        const firebaseApp = initializeApp(firebaseConfig);
+        const db = getDatabase(firebaseApp);
+
+        const state = {
+            orders: {},
+            settings: { restaurant_status: 'OPEN' },
+            isMuted: false,
+            volume: 0.7,
+            lastOrderCount: 0,
+            searchQuery: '',
+            filterStatus: 'ALL'
+        };
+
+        window.audio = {
+            ctx: null,
+            unlocked: false,
+            init() {
+                this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                this.unlocked = true;
+            },
+            playAlert(type = 'new') {
+                if (state.isMuted || !this.unlocked) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                gain.gain.setValueAtTime(0, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(state.volume, this.ctx.currentTime + 0.01);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.5);
+                if (type === 'new') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(440, this.ctx.currentTime + 0.3);
+                }
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.5);
+            },
+            setVolume(v) { state.volume = parseFloat(v); }
+        };
+
+        const syncEngine = {
+            async sendToSheet(orderData) {
+                document.getElementById('gsIndicator').className = 'w-2 h-2 rounded-full bg-yellow-500 animate-pulse';
+                document.getElementById('gsStatus').textContent = 'Syncing...';
+                try {
+                    await fetch(APPS_SCRIPT_URL, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        cache: 'no-cache',
+                        body: JSON.stringify({
+                            action: 'updateStatus',
+                            orderId: orderData.order_id,
+                            status: orderData.status,
+                            timestamp: new Date().toISOString(),
+                            kdsId: 'MELHIQ_GRAND_001'
+                        })
+                    });
+                    document.getElementById('gsIndicator').className = 'w-2 h-2 rounded-full bg-green-500';
+                    document.getElementById('gsStatus').textContent = 'Live';
+                    ui.showToast(`Sync OK: ${orderData.order_id}`, 'success');
+                } catch (err) {
+                    document.getElementById('gsIndicator').className = 'w-2 h-2 rounded-full bg-red-500';
+                    document.getElementById('gsStatus').textContent = 'Offline';
+                    ui.showToast("Sync Failed - Retrying later", "error");
+                }
+            }
+        };
+
+        window.ui = {
+            render() {
+                const container = document.getElementById('kdsContainer');
+
+                const filtered = Object.values(state.orders)
+                    .filter(order => {
+                        // ✅ FIX: use order.items (plural) for search
+                        const itemList = Array.isArray(order.items) ? order.items : [];
+                        const matchesSearch =
+                            (order.order_id || '').toLowerCase().includes(state.searchQuery) ||
+                            (order.table || '').toLowerCase().includes(state.searchQuery) ||
+                            itemList.some(i => (i.name || i.name_en || '').toLowerCase().includes(state.searchQuery));
+
+                        const matchesFilter = state.filterStatus === 'ALL'
+                            ? order.status !== 'DELIVERED'
+                            : order.status === state.filterStatus;
+
+                        return matchesSearch && matchesFilter;
+                    })
+                    .sort((a, b) => (b.date || 0) - (a.date || 0));
+
+                if (filtered.length === 0) {
+                    container.innerHTML = `
+                        <div class="col-span-full py-20 text-center opacity-40">
+                            <i class="fas fa-clipboard-list text-6xl mb-4 block"></i>
+                            <p class="text-xl">No active orders matching filters.</p>
+                        </div>`;
+                    return;
+                }
+
+                container.innerHTML = filtered.map(order => this.createOrderCard(order)).join('');
+                this.updateStats();
+            },
+
+            createOrderCard(order) {
+                const elapsed = Math.floor((Date.now() - (order.date || Date.now())) / 60000);
+                const isLate = elapsed > 15 && order.status !== 'READY' && order.status !== 'DELIVERED';
+
+                const statusColor = {
+                    'PENDING':   'red',
+                    'PREPARING': 'orange',
+                    'READY':     'yellow',
+                    'DELIVERED': 'green'
+                }[order.status] || 'slate';
+
+                // ✅ FIX: read order.items (plural) — the field the menu app actually saves
+                const itemList = Array.isArray(order.items) ? order.items : [];
+
+                const itemsHTML = itemList.length > 0
+                    ? itemList.map(i => {
+                        // ✅ FIX: use i.quantity (not i.qty), and i.name_en as fallback
+                        const qty  = i.quantity || i.qty || 1;
+                        const name = i.name_en || i.name || 'Unknown Item';
+                        return `
+                            <li class="flex justify-between items-start text-sm py-1 border-b border-slate-700/40 last:border-0">
+                                <span class="text-slate-200 font-medium">
+                                    <span class="text-yellow-400 mr-2 font-bold">${qty}×</span>${name}
+                                </span>
+                                ${i.name_am ? `<span class="text-[10px] text-slate-500 ml-2 italic">${i.name_am}</span>` : ''}
+                            </li>`;
+                    }).join('')
+                    : `<li class="text-xs italic text-slate-500">No items found</li>`;
+
+                return `
+                    <div id="card-${order.order_id}" class="glass-card rounded-2xl overflow-hidden flex flex-col transition-all border-l-4 border-${statusColor}-500 ${isLate ? 'pulse-alert' : ''}">
+                        <div class="p-4 flex justify-between items-start bg-slate-800/30">
+                            <div>
+                                <h4 class="text-lg font-black text-white">#${order.order_id}</h4>
+                                <p class="text-xs text-slate-400 font-medium">
+                                    <i class="fas fa-map-marker-alt text-yellow-500 mr-1"></i> TABLE ${order.table || '—'}
+                                </p>
+                            </div>
+                            <div class="text-right">
+                                <span class="px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-${statusColor}-500/20 text-${statusColor}-400 border border-${statusColor}-500/30">
+                                    ${order.status}
+                                </span>
+                                <p class="text-[10px] text-slate-500 mt-1" data-timer="${order.date || Date.now()}">${elapsed}m elapsed</p>
+                            </div>
+                        </div>
+
+                        <div class="p-4 flex-1">
+                            <ul class="space-y-1 mb-4">${itemsHTML}</ul>
+
+                            ${order.note ? `
+                                <div class="bg-yellow-500/10 p-2 rounded-lg border border-yellow-500/20 mb-4">
+                                    <p class="text-[10px] text-yellow-500 font-bold mb-1 uppercase">
+                                        <i class="fas fa-sticky-note mr-1"></i> Kitchen Note:
+                                    </p>
+                                    <p class="text-xs text-slate-300 italic">${order.note}</p>
+                                </div>` : ''}
+
+                            <div class="flex justify-between text-[10px] text-slate-500 mt-2">
+                                <span><i class="fas fa-credit-card mr-1"></i>${order.payment_method || '—'}</span>
+                                <span class="text-yellow-400 font-bold">ETB ${(order.total || 0).toLocaleString()}</span>
+                            </div>
+                        </div>
+
+                        <div class="p-4 border-t border-slate-700/50 bg-slate-800/10 grid grid-cols-2 gap-2">
+                            ${this.getActionButtons(order)}
+                        </div>
+                    </div>`;
+            },
+
+            getActionButtons(order) {
+                switch (order.status) {
+                    case 'PENDING':
+                        return `<button onclick="actions.updateStatus('${order.order_id}', 'PREPARING')"
+                            class="col-span-2 bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 rounded-xl text-xs transition-all flex items-center justify-center gap-2">
+                            <i class="fas fa-play"></i> START PREPARING
+                        </button>`;
+                    case 'PREPARING':
+                        return `<button onclick="actions.updateStatus('${order.order_id}', 'READY')"
+                            class="col-span-2 bg-yellow-500 hover:bg-yellow-600 text-slate-900 font-bold py-2 rounded-xl text-xs transition-all flex items-center justify-center gap-2">
+                            <i class="fas fa-bell"></i> MARK AS READY
+                        </button>`;
+                    case 'READY':
+                        return `
+                            <button onclick="actions.updateStatus('${order.order_id}', 'DELIVERED')"
+                                class="bg-green-500 hover:bg-green-600 text-white font-bold py-2 rounded-xl text-xs transition-all flex items-center justify-center gap-2">
+                                <i class="fas fa-check-double"></i> DELIVERED
+                            </button>
+                            <button onclick="actions.printTicket('${order.order_id}')"
+                                class="bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 rounded-xl text-xs transition-all flex items-center justify-center gap-2">
+                                <i class="fas fa-print"></i> TICKET
+                            </button>`;
+                    default:
+                        return `<button disabled class="col-span-2 bg-slate-800 text-slate-500 font-bold py-2 rounded-xl text-xs opacity-50 cursor-not-allowed">COMPLETED</button>`;
+                }
+            },
+
+            updateStats() {
+                const orders = Object.values(state.orders);
+                const pending   = orders.filter(o => o.status === 'PENDING').length;
+                const preparing = orders.filter(o => o.status === 'PREPARING').length;
+                const ready     = orders.filter(o => o.status === 'READY').length;
+                const delivered = orders.filter(o => o.status === 'DELIVERED').length;
+
+                document.getElementById('statTotal').innerText     = orders.length;
+                document.getElementById('statPending').innerText   = pending;
+                document.getElementById('statPreparing').innerText = preparing;
+                document.getElementById('statReady').innerText     = ready;
+
+                const efficiency = Math.round((delivered / (orders.length || 1)) * 100);
+                document.getElementById('statEfficiency').innerText = efficiency + '%';
+            },
+
+            showToast(msg, type = 'info') {
+                const colors = { success: 'bg-green-500', error: 'bg-red-500', info: 'bg-blue-600', warning: 'bg-orange-500' };
+                const toast = document.createElement('div');
+                toast.className = `${colors[type] || colors.info} text-white px-6 py-3 rounded-2xl shadow-xl flex items-center gap-3 pointer-events-auto transition-all duration-300`;
+                toast.innerHTML = `<i class="fas ${type === 'error' ? 'fa-exclamation-triangle' : 'fa-info-circle'}"></i><span class="text-sm font-bold">${msg}</span>`;
+                document.getElementById('toastContainer').appendChild(toast);
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transform = 'translateY(8px)';
+                    setTimeout(() => toast.remove(), 500);
+                }, 4000);
+            },
+
+            toggleAudio() {
+                state.isMuted = !state.isMuted;
+                document.getElementById('muteIcon').className = state.isMuted ? 'fas fa-volume-mute text-red-500' : 'fas fa-volume-up';
+                this.showToast(state.isMuted ? "Audio Muted" : "Audio Enabled", "info");
+            },
+
+            toggleFullscreen() {
+                if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+                else if (document.exitFullscreen) document.exitFullscreen();
+            }
+        };
+
+        window.actions = {
+            async updateStatus(orderId, newStatus) {
+                try {
+                    await update(ref(db, `orders/${orderId}`), { status: newStatus });
+                    syncEngine.sendToSheet({ order_id: orderId, status: newStatus });
+                    ui.showToast(`Order #${orderId} → ${newStatus}`, 'success');
+                } catch (e) {
+                    ui.showToast("Database update failed", "error");
+                }
+            },
+            printTicket(orderId) {
+                ui.showToast(`Printing Ticket for #${orderId}...`, 'info');
+            }
+        };
+
+        function initApp() {
+            // Live clock + elapsed timer updates
+            setInterval(() => {
+                document.getElementById('liveClock').textContent = new Date().toLocaleTimeString();
+                document.querySelectorAll('[data-timer]').forEach(el => {
+                    const diff = Math.floor((Date.now() - parseInt(el.dataset.timer)) / 60000);
+                    el.textContent = `${diff}m elapsed`;
+                });
+            }, 1000);
+
+            // Firebase: orders
+            onValue(ref(db, 'orders'), (snapshot) => {
+                const data  = snapshot.val() || {};
+                const count = Object.keys(data).length;
+
+                if (count > state.lastOrderCount && state.lastOrderCount > 0) {
+                    audio.playAlert('new');
+                    ui.showToast("🔔 New Order Received!", "warning");
+                }
+
+                state.orders       = data;
+                state.lastOrderCount = count;
+                ui.render();
+                ui.updateStats();
+
+                document.getElementById('fbStatus').textContent = 'Online';
+                document.getElementById('fbIndicator').className = 'w-2 h-2 rounded-full bg-green-500';
+            }, (err) => {
+                console.error("Firebase Error:", err);
+                document.getElementById('fbStatus').textContent = 'Disconnected';
+                document.getElementById('fbIndicator').className = 'w-2 h-2 rounded-full bg-red-500 animate-pulse';
+            });
+
+            // Firebase: settings
+            onValue(ref(db, 'settings'), (snapshot) => {
+                const data = snapshot.val();
+                if (!data) return;
+                state.settings = data;
+                const el = document.getElementById('restStatus');
+                const isOpen = data.restaurant_status === 'OPEN';
+                el.className = isOpen
+                    ? 'px-4 py-1.5 rounded-xl bg-green-500/20 text-green-400 text-xs font-bold border border-green-500/30'
+                    : 'px-4 py-1.5 rounded-xl bg-red-500/20 text-red-400 text-xs font-bold border border-red-500/30';
+                el.innerHTML = `<i class="fas fa-${isOpen ? 'door-open' : 'door-closed'} mr-1"></i> ${data.restaurant_status}`;
+            });
+
+            // Search & filter
+            document.getElementById('searchInput').addEventListener('input', (e) => {
+                state.searchQuery = e.target.value.toLowerCase();
+                ui.render();
+            });
+            document.getElementById('statusFilter').addEventListener('change', (e) => {
+                state.filterStatus = e.target.value;
+                ui.render();
+            });
+        }
+
+        window.unlockAudio = function () {
+            audio.init();
+            const overlay = document.getElementById('audioOverlay');
+            overlay.classList.add('opacity-0');
+            setTimeout(() => {
+                overlay.remove();
+                initApp();
+            }, 500);
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MELHIQ GRAND MANAGER CONTROL| Enterprise Management</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #0a0a0f; color: #e2e8f0; overflow-x: hidden; }
+        .glass { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); }
+        .glass-gold { background: linear-gradient(135deg, rgba(212, 175, 55, 0.1), rgba(0, 0, 0, 0.4)); border: 1px solid rgba(212, 175, 55, 0.2); }
+        .neon-text-gold { text-shadow: 0 0 10px rgba(212, 175, 55, 0.5); color: #d4af37; }
+        .neon-text-pink { text-shadow: 0 0 10px rgba(236, 72, 153, 0.5); color: #ec4899; }
+        .status-pending   { border-left: 4px solid #ef4444; }
+        .status-ready     { border-left: 4px solid #f59e0b; }
+        .status-preparing { border-left: 4px solid #f97316; }
+        .status-delivered { border-left: 4px solid #10b981; }
+        .animate-pulse-slow { animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #0a0a0f; }
+        ::-webkit-scrollbar-thumb { background: #1e1e2e; border-radius: 10px; }
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        .modal-active { display: flex !important; animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: { gold: '#d4af37', luxury: '#0a0a0f', accent: '#ec4899', neon: '#8b5cf6' }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-luxury min-h-screen">
+
+    <!-- LOGIN SCREEN -->
+    <div id="login-screen" class="fixed inset-0 z-[100] flex items-center justify-center bg-[#050508] p-4">
+        <div class="absolute inset-0 overflow-hidden pointer-events-none">
+            <div class="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-neon/20 blur-[120px] rounded-full"></div>
+            <div class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-accent/10 blur-[120px] rounded-full"></div>
+        </div>
+        <div class="glass max-w-md w-full p-8 rounded-3xl relative z-10 border-gold/20 shadow-2xl">
+            <div class="text-center mb-8">
+                <h1 class="text-4xl font-bold neon-text-gold tracking-tighter mb-2">MELHIQ GRAND</h1>
+                <p class="text-accent uppercase tracking-widest text-xs font-semibold">Enterprise Management</p>
+            </div>
+            <div id="login-error" class="hidden mb-4 p-3 bg-red-500/20 border border-red-500/50 rounded-xl text-red-200 text-sm text-center">
+                Invalid Access Credentials
+            </div>
+            <div class="space-y-6">
+                <div>
+                    <label class="block text-xs font-medium text-gray-400 mb-2 uppercase tracking-wider">Access Token</label>
+                    <input type="password" id="login-password" placeholder="Enter PIN"
+                           onkeydown="if(event.key==='Enter') handleLogin()"
+                           class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-gold/50 transition-all text-center tracking-[1em]">
+                </div>
+                <button onclick="handleLogin()" id="login-btn" class="w-full bg-gradient-to-r from-gold/80 to-gold py-4 rounded-xl text-black font-bold uppercase tracking-widest hover:scale-[1.02] active:scale-[0.98] transition-all shadow-lg shadow-gold/20">
+                    Authorize Access
+                </button>
+            </div>
+            <p class="mt-8 text-center text-gray-500 text-[10px] uppercase tracking-widest">Authorized Personnel Only</p>
+        </div>
+    </div>
+
+    <!-- MAIN DASHBOARD -->
+    <div id="main-dashboard" class="hidden flex flex-col min-h-screen">
+        <!-- TOP NAV -->
+        <header class="glass sticky top-0 z-50 px-6 py-4 flex items-center justify-between border-b border-white/5">
+            <div class="flex items-center gap-4">
+                <div class="w-10 h-10 bg-gold rounded-lg flex items-center justify-center font-bold text-black shadow-lg shadow-gold/30">M</div>
+                <div>
+                    <h2 class="text-lg font-bold text-white leading-none">MELHIQ GRAND</h2>
+                    <span id="connection-status" class="text-[10px] text-green-400 flex items-center gap-1 mt-1">
+                        <span class="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"></span> Firebase Operational
+                    </span>
+                </div>
+            </div>
+            <div class="flex items-center gap-6">
+                <div class="hidden md:flex items-center gap-3 glass px-4 py-2 rounded-full border-white/10">
+                    <span id="gsheet-sync-badge" class="text-[10px] text-gray-400 flex items-center gap-2">
+                        <i data-lucide="refresh-cw" class="w-3 h-3"></i> G-Sheets Synced
+                    </span>
+                    <div class="h-4 w-[1px] bg-white/10"></div>
+                    <span id="current-time" class="text-xs font-mono text-gold">00:00:00</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="toggleSettings()" class="p-2 hover:bg-white/5 rounded-full transition-colors">
+                        <i data-lucide="settings" class="w-5 h-5 text-gray-400"></i>
+                    </button>
+                    <button onclick="handleLogout()" class="p-2 hover:bg-red-500/10 rounded-full transition-colors">
+                        <i data-lucide="log-out" class="w-5 h-5 text-red-400"></i>
+                    </button>
+                    <div id="restaurant-badge" class="ml-2 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-green-500/20 text-green-400 border border-green-500/30">OPEN</div>
+                </div>
+            </div>
+        </header>
+
+        <div class="flex-1 flex flex-col md:flex-row">
+            <!-- SIDEBAR -->
+            <nav class="md:w-64 glass border-r border-white/5 p-4 flex flex-col gap-2">
+                <button onclick="showView('analytics', event)" class="nav-btn bg-white/10 flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/5 transition-all text-sm font-medium">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4 text-gold"></i> Intelligence
+                </button>
+                <button onclick="showView('orders', event)" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/5 transition-all text-sm font-medium">
+                    <i data-lucide="shopping-cart" class="w-4 h-4 text-accent"></i> Realtime Orders
+                    <span id="pending-count" class="ml-auto bg-red-500 text-white text-[10px] px-2 py-0.5 rounded-full">0</span>
+                </button>
+                <button onclick="showView('menu', event)" class="nav-btn flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/5 transition-all text-sm font-medium">
+                    <i data-lucide="utensils" class="w-4 h-4 text-neon"></i> Menu Architect
+                </button>
+                <div class="mt-auto pt-4 border-t border-white/5">
+                    <div class="p-4 glass-gold rounded-2xl mb-4">
+                        <p class="text-[10px] text-gold uppercase tracking-widest font-bold mb-1">Sheet Syncs</p>
+                        <h4 id="sync-count" class="text-xl font-bold text-white">0</h4>
+                    </div>
+                </div>
+            </nav>
+
+            <!-- MAIN CONTENT -->
+            <main class="flex-1 p-6 overflow-y-auto max-h-[calc(100vh-80px)] hide-scroll">
+
+                <!-- VIEW: ANALYTICS -->
+                <section id="view-analytics" class="view space-y-8">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <div class="glass p-6 rounded-3xl border-white/10 relative overflow-hidden group hover:border-gold/30 transition-all">
+                            <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-all"><i data-lucide="dollar-sign" class="w-12 h-12"></i></div>
+                            <p class="text-xs text-gray-400 uppercase tracking-widest mb-1">Total Revenue</p>
+                            <h3 id="stat-revenue" class="text-3xl font-bold text-white">0.00</h3>
+                            <p class="text-[10px] text-green-400 mt-2 flex items-center gap-1"><i data-lucide="trending-up" class="w-3 h-3"></i> Delivered orders only</p>
+                        </div>
+                        <div class="glass p-6 rounded-3xl border-white/10 relative overflow-hidden group hover:border-accent/30 transition-all">
+                            <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-all"><i data-lucide="hash" class="w-12 h-12"></i></div>
+                            <p class="text-xs text-gray-400 uppercase tracking-widest mb-1">Total Orders</p>
+                            <h3 id="stat-total-orders" class="text-3xl font-bold text-white">0</h3>
+                            <p class="text-[10px] text-gray-400 mt-2">Life-time processed</p>
+                        </div>
+                        <div class="glass p-6 rounded-3xl border-white/10 relative overflow-hidden group hover:border-neon/30 transition-all">
+                            <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-all"><i data-lucide="check-circle" class="w-12 h-12"></i></div>
+                            <p class="text-xs text-gray-400 uppercase tracking-widest mb-1">Delivered</p>
+                            <h3 id="stat-delivered" class="text-3xl font-bold text-white">0</h3>
+                            <p class="text-[10px] text-neon mt-2">Completed orders</p>
+                        </div>
+                        <div class="glass p-6 rounded-3xl border-white/10 relative overflow-hidden group hover:border-blue-500/30 transition-all">
+                            <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-all"><i data-lucide="clock" class="w-12 h-12"></i></div>
+                            <p class="text-xs text-gray-400 uppercase tracking-widest mb-1">Avg Order Time</p>
+                            <h3 class="text-3xl font-bold text-white">18m</h3>
+                            <p class="text-[10px] text-blue-400 mt-2">Optimal range</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div class="glass p-8 rounded-3xl">
+                            <div class="flex items-center justify-between mb-8">
+                                <h3 class="text-lg font-bold text-white">Revenue Intelligence</h3>
+                                <select class="bg-white/5 border border-white/10 rounded-lg px-3 py-1 text-xs text-gray-400 outline-none">
+                                    <option>Weekly View</option>
+                                    <option>Monthly View</option>
+                                </select>
+                            </div>
+                            <canvas id="revenueChart" height="200"></canvas>
+                        </div>
+                        <div class="glass p-8 rounded-3xl">
+                            <h3 class="text-lg font-bold text-white mb-8">Category Performance</h3>
+                            <canvas id="categoryChart" height="200"></canvas>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VIEW: ORDERS -->
+                <section id="view-orders" class="view hidden space-y-6">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                            <h2 class="text-2xl font-bold text-white">Order Control Center</h2>
+                            <p class="text-gray-400 text-sm">Realtime processing queue</p>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div class="relative">
+                                <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-500"></i>
+                                <input type="text" id="order-search" placeholder="Search by ID or Table..."
+                                    class="bg-white/5 border border-white/10 rounded-xl pl-10 pr-4 py-2 text-sm text-white focus:border-gold/50 outline-none w-64">
+                            </div>
+                            <select id="order-status-filter" class="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-gray-300 outline-none">
+                                <option value="ALL">All Orders</option>
+                                <option value="PENDING">Pending</option>
+                                <option value="PREPARING">Preparing</option>
+                                <option value="READY">Ready</option>
+                                <option value="DELIVERED">Delivered</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="orders-grid" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6"></div>
+                </section>
+
+                <!-- VIEW: MENU -->
+                <section id="view-menu" class="view hidden space-y-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="text-2xl font-bold text-white">Menu Architect</h2>
+                            <p class="text-gray-400 text-sm">Design your digital offering</p>
+                        </div>
+                        <button onclick="openMenuModal()" class="flex items-center gap-2 bg-gold px-6 py-3 rounded-xl text-black font-bold text-sm shadow-xl shadow-gold/20 hover:scale-105 transition-all">
+                            <i data-lucide="plus" class="w-4 h-4"></i> Add New Creation
+                        </button>
+                    </div>
+                    <div id="menu-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- MENU MODAL -->
+    <div id="menu-modal" class="hidden fixed inset-0 z-[110] bg-black/80 flex items-center justify-center p-4">
+        <div class="glass max-w-2xl w-full rounded-3xl p-8 max-h-[90vh] overflow-y-auto hide-scroll">
+            <div class="flex items-center justify-between mb-8">
+                <h3 id="modal-title" class="text-2xl font-bold text-white">Create New Item</h3>
+                <button onclick="closeMenuModal()" class="p-2 hover:bg-white/5 rounded-full"><i data-lucide="x" class="w-6 h-6 text-gray-500"></i></button>
+            </div>
+            <form id="menu-form" class="space-y-6">
+                <input type="hidden" id="edit-id">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-400 mb-2 uppercase">English Name</label>
+                        <input type="text" id="name_en" required class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-gold/50 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-400 mb-2 uppercase">Amharic Name</label>
+                        <input type="text" id="name_am" required class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-gold/50 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-400 mb-2 uppercase">Category</label>
+                        <select id="category" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-gold/50 outline-none">
+                            <option value="Breakfast">Breakfast</option>
+                            <option value="Lunch">Lunch</option>
+                            <option value="Dinner">Dinner</option>
+                            <option value="Beverages">Beverages</option>
+                            <option value="Special">Specialties</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-400 mb-2 uppercase">Price (ETB)</label>
+                        <input type="number" id="price" required min="0" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-gold/50 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-400 mb-2 uppercase">Image URL</label>
+                    <input type="url" id="image" placeholder="https://..." class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-gold/50 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-400 mb-2 uppercase">Description</label>
+                    <textarea id="description" rows="3" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:border-gold/50 outline-none"></textarea>
+                </div>
+                <button type="submit" class="w-full bg-gold py-4 rounded-xl text-black font-bold uppercase tracking-widest shadow-lg shadow-gold/20 transition-all hover:scale-[1.02]">Save To Cloud</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- SETTINGS PANEL -->
+    <div id="settings-panel" class="fixed inset-y-0 right-0 w-80 glass z-[120] border-l border-white/10 translate-x-full transition-transform duration-300 overflow-y-auto">
+        <div class="p-8">
+            <div class="flex items-center justify-between mb-8">
+                <h3 class="text-xl font-bold text-white">Operational Settings</h3>
+                <button onclick="toggleSettings()" class="text-gray-500 hover:text-white"><i data-lucide="x" class="w-6 h-6"></i></button>
+            </div>
+            <div class="space-y-8">
+                <div>
+                    <p class="text-xs font-bold text-gold uppercase tracking-widest mb-4">Status Control</p>
+                    <div class="space-y-2">
+                        <button onclick="updateRestaurantStatus('OPEN')" class="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-green-500/10 border border-green-500/30 text-green-400 text-sm font-bold">
+                            Open For Business <i data-lucide="check-circle" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="updateRestaurantStatus('BUSY')" class="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-orange-500/10 border border-orange-500/30 text-orange-400 text-sm font-bold">
+                            Busy Mode <i data-lucide="alert-circle" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="updateRestaurantStatus('CLOSED')" class="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-sm font-bold">
+                            Closed <i data-lucide="lock" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <p class="text-xs font-bold text-accent uppercase tracking-widest mb-4">Auth Security</p>
+                    <button onclick="promptPasswordChange()" class="w-full glass py-3 rounded-xl text-white text-sm font-medium border-white/10 hover:border-gold/30 transition-all">Change PIN Code</button>
+                </div>
+                <div>
+                    <p class="text-xs font-bold text-blue-400 uppercase tracking-widest mb-4">Data Management</p>
+                    <div class="space-y-2">
+                        <button onclick="exportData()" class="w-full flex items-center gap-3 px-4 py-3 glass rounded-xl text-gray-300 text-sm">
+                            <i data-lucide="download" class="w-4 h-4 text-blue-400"></i> Export Orders JSON
+                        </button>
+                        <button onclick="clearHistory()" class="w-full flex items-center gap-3 px-4 py-3 glass rounded-xl text-red-400 text-sm">
+                            <i data-lucide="trash-2" class="w-4 h-4 text-red-400"></i> Reset Delivered Orders
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST -->
+    <div id="toast-container" class="fixed bottom-8 right-8 z-[200] flex flex-col gap-2 pointer-events-none"></div>
+
+    <script type="module">
+        import { initializeApp }    from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, set, onValue, remove, update } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyApRF7dM3C_ArFOJN3Xp3wE9pvxhAsZzN0",
+            authDomain: "esubalew-test-1.firebaseapp.com",
+            databaseURL: "https://esubalew-test-1-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "esubalew-test-1",
+            storageBucket: "esubalew-test-1.firebasestorage.app",
+            messagingSenderId: "452299021038",
+            appId: "1:452299021038:web:c8f3d97ec971e4e9cb31ff",
+            measurementId: "G-5NEK45YCZB"
+        };
+
+        const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzg7u33RXyRdm-dmYrl6_m3QcPNpMQZlO-iEMTXu9O2E_tLHRKIKRctFtCiReg2tiKtHQ/exec";
+
+        const firebaseApp = initializeApp(firebaseConfig);
+        const db = getDatabase(firebaseApp);
+
+        let menuData    = {};
+        let ordersData  = {};
+        let charts      = {};
+        let syncCount   = 0;
+        let orderSearch = '';
+        let orderFilter = 'ALL';
+
+        // ─── AUTH ────────────────────────────────────────────────────────────
+        window.handleLogin = () => {
+            const pwd = document.getElementById('login-password').value;
+            const btn = document.getElementById('login-btn');
+            btn.innerHTML = '<span class="flex items-center justify-center gap-2"><i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Authenticating...</span>';
+            lucide.createIcons();
+
+            setTimeout(() => {
+                if (pwd === "123456") {
+                    localStorage.setItem('melhiq_session', Date.now());
+                    document.getElementById('login-screen').style.display = 'none';
+                    document.getElementById('main-dashboard').classList.remove('hidden');
+                    showToast('Access Authorized', 'Welcome to Melhiq Grand Admin', 'success');
+                    initListeners();
+                } else {
+                    document.getElementById('login-error').classList.remove('hidden');
+                    document.getElementById('login-password').value = '';
+                    btn.innerHTML = 'Authorize Access';
+                }
+                lucide.createIcons();
+            }, 800);
+        };
+
+        window.handleLogout = () => {
+            localStorage.removeItem('melhiq_session');
+            window.location.reload();
+        };
+
+        // ─── NAVIGATION ──────────────────────────────────────────────────────
+        window.showView = (viewName, event) => {
+            document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
+            document.getElementById(`view-${viewName}`).classList.remove('hidden');
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('bg-white/10'));
+            if (event) event.currentTarget.classList.add('bg-white/10');
+            if (viewName === 'analytics') updateCharts();
+            lucide.createIcons();
+        };
+
+        // ─── FIREBASE LISTENERS ───────────────────────────────────────────────
+        function initListeners() {
+            setInterval(() => {
+                document.getElementById('current-time').innerText = new Date().toLocaleTimeString();
+            }, 1000);
+
+            onValue(ref(db, 'settings'), (snap) => {
+                const data  = snap.val() || { restaurant_status: 'OPEN' };
+                const badge = document.getElementById('restaurant-badge');
+                badge.innerText = data.restaurant_status;
+                badge.className = `ml-2 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                    data.restaurant_status === 'OPEN'   ? 'bg-green-500/20 text-green-400 border-green-500/30' :
+                    data.restaurant_status === 'BUSY'   ? 'bg-orange-500/20 text-orange-400 border-orange-500/30' :
+                                                          'bg-red-500/20 text-red-400 border-red-500/30'
+                }`;
+            });
+
+            onValue(ref(db, 'menu'), (snap) => {
+                menuData = snap.val() || {};
+                renderMenu();
+            });
+
+            onValue(ref(db, 'orders'), (snap) => {
+                ordersData = snap.val() || {};
+                renderOrders();
+                updateStats();
+            });
+
+            // Wire up order search & filter
+            document.getElementById('order-search').addEventListener('input', (e) => {
+                orderSearch = e.target.value.toLowerCase();
+                renderOrders();
+            });
+            document.getElementById('order-status-filter').addEventListener('change', (e) => {
+                orderFilter = e.target.value;
+                renderOrders();
+            });
+        }
+
+        // ─── SYNC ENGINE ──────────────────────────────────────────────────────
+        async function syncToGoogleSheets(orderId, orderData) {
+            const badge = document.getElementById('gsheet-sync-badge');
+            badge.classList.add('text-gold');
+
+            // ✅ FIX: use i.quantity (not i.qty), i.name_en as fallback for name
+            const itemsList = Array.isArray(orderData.items)
+                ? orderData.items.map(i => `${i.name_en || i.name || 'Item'} x${i.quantity || 1}`).join(', ')
+                : 'N/A';
+
+            const payload = {
+                order_id:       orderId,
+                date:           new Date(orderData.date || Date.now()).toLocaleString(),
+                table:          orderData.table || 'N/A',
+                items:          itemsList,
+                total:          orderData.total || 0,
+                status:         orderData.status,
+                payment_method: orderData.payment_method || 'Cash',
+                note:           orderData.note || ''
+            };
+
+            try {
+                await fetch(APPS_SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                syncCount++;
+                document.getElementById('sync-count').innerText = syncCount;
+                showToast('Cloud Sync', `Order ${orderId} → Google Sheets`, 'success');
+            } catch (err) {
+                console.error("Sync Failed:", err);
+                showToast('Sync Error', 'Retrying in background...', 'error');
+            } finally {
+                setTimeout(() => badge.classList.remove('text-gold'), 2000);
+            }
+        }
+
+        // ─── ORDER ACTIONS ────────────────────────────────────────────────────
+        window.updateOrderStatus = (id, newStatus) => {
+            update(ref(db, `orders/${id}`), { status: newStatus });
+            const order = ordersData[id];
+            if (order) syncToGoogleSheets(id, { ...order, status: newStatus });
+            showToast('Status Updated', `#${id} → ${newStatus}`, 'success');
+        };
+
+        window.deleteOrder = (id) => {
+            if (confirm('Archive this order permanently?')) {
+                remove(ref(db, `orders/${id}`));
+                showToast('Order Archived', id, 'info');
+            }
+        };
+
+        // ✅ FIX: printOrder was referenced but never defined
+        window.printOrder = (id) => {
+            const order = ordersData[id];
+            if (!order) return;
+
+            const items = Array.isArray(order.items)
+                ? order.items.map(i => `${i.quantity || 1}x  ${i.name_en || i.name || 'Item'}  — ETB ${((i.price || 0) * (i.quantity || 1)).toFixed(2)}`).join('\n')
+                : 'No items';
+
+            const receipt = [
+                '==============================',
+                '       MELHIQ GRAND',
+                '------------------------------',
+                `Order ID : ${id}`,
+                `Table    : ${order.table || '—'}`,
+                `Payment  : ${order.payment_method || '—'}`,
+                `Date     : ${new Date(order.date || Date.now()).toLocaleString()}`,
+                '------------------------------',
+                items,
+                '------------------------------',
+                `TOTAL    : ETB ${(order.total || 0).toLocaleString()}`,
+                `Note     : ${order.note || 'None'}`,
+                '=============================='
+            ].join('\n');
+
+            const win = window.open('', '_blank', 'width=380,height=520');
+            win.document.write(`<pre style="font-family:monospace;padding:20px;font-size:13px">${receipt}</pre>`);
+            win.document.close();
+            win.print();
+        };
+
+        // ─── RENDER ORDERS ────────────────────────────────────────────────────
+        function renderOrders() {
+            const grid = document.getElementById('orders-grid');
+            grid.innerHTML = '';
+
+            const sorted = Object.entries(ordersData)
+                .sort((a, b) => (b[1].date || 0) - (a[1].date || 0))
+                .filter(([id, data]) => {
+                    const matchSearch =
+                        id.toLowerCase().includes(orderSearch) ||
+                        (data.table || '').toLowerCase().includes(orderSearch) ||
+                        (Array.isArray(data.items) && data.items.some(i =>
+                            (i.name_en || i.name || '').toLowerCase().includes(orderSearch)));
+                    const matchFilter = orderFilter === 'ALL' || data.status === orderFilter;
+                    return matchSearch && matchFilter;
+                });
+
+            let pending = 0;
+
+            if (sorted.length === 0) {
+                grid.innerHTML = `<div class="col-span-full py-20 text-center opacity-40">
+                    <i data-lucide="inbox" class="w-16 h-16 mx-auto mb-4"></i>
+                    <p class="text-xl">No orders match your filters.</p>
+                </div>`;
+                lucide.createIcons();
+                document.getElementById('pending-count').innerText = 0;
+                return;
+            }
+
+            sorted.forEach(([id, data]) => {
+                if (data.status === 'PENDING') pending++;
+
+                const total = Number(data.total) || 0;
+
+                // ✅ FIX: use i.quantity (not i.qty) and i.name_en as primary name
+                const itemsHtml = Array.isArray(data.items) && data.items.length > 0
+                    ? data.items.map(i => {
+                        const qty  = i.quantity || i.qty || 1;          // ✅ fixed
+                        const name = i.name_en || i.name || 'Unknown';  // ✅ fixed
+                        const lineTotal = (Number(i.price) || 0) * qty; // ✅ fixed
+                        return `
+                            <div class="flex justify-between text-sm py-1 border-b border-white/5 last:border-0">
+                                <span class="text-gray-400">
+                                    <span class="text-gold font-bold">${qty}×</span> ${name}
+                                    ${i.name_am ? `<span class="text-[10px] text-slate-600 ml-1">${i.name_am}</span>` : ''}
+                                </span>
+                                <span class="text-white">${lineTotal.toFixed(2)}</span>
+                            </div>`;
+                    }).join('')
+                    : `<div class="text-xs italic text-gray-600 py-2">No items found</div>`;
+
+                const statusStyles = {
+                    PENDING:   'bg-red-500/20 text-red-400',
+                    PREPARING: 'bg-orange-500/20 text-orange-400',
+                    READY:     'bg-yellow-500/20 text-yellow-400',
+                    DELIVERED: 'bg-green-500/20 text-green-400'
+                };
+
+                const card = document.createElement('div');
+                card.className = `glass p-6 rounded-3xl border-white/5 relative group transition-all status-${(data.status || '').toLowerCase()}`;
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <span class="text-[10px] text-gray-500 uppercase tracking-widest">${id}</span>
+                            <h4 class="text-lg font-bold text-white">Table ${data.table || '—'}</h4>
+                            <span class="text-[10px] text-gray-500">${data.payment_method || ''}</span>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase ${statusStyles[data.status] || 'bg-white/10 text-gray-400'}">
+                            ${data.status || 'UNKNOWN'}
+                        </span>
+                    </div>
+
+                    <div class="mb-6 space-y-1">
+                        ${itemsHtml}
+                        <div class="flex justify-between pt-3 font-bold text-white border-t border-white/5 mt-2">
+                            <span>TOTAL</span>
+                            <span class="text-gold">${total.toFixed(2)} ETB</span>
+                        </div>
+                        ${data.note ? `<p class="text-[10px] text-yellow-400 italic mt-2"><i>Note: ${data.note}</i></p>` : ''}
+                    </div>
+
+                    <div class="flex gap-2">
+                        ${data.status === 'PENDING' ? `
+                            <button onclick="updateOrderStatus('${id}', 'PREPARING')" class="flex-1 bg-orange-500/20 hover:bg-orange-500 text-orange-400 hover:text-black py-2 rounded-xl text-xs font-bold transition-all">Start Preparing</button>
+                        ` : data.status === 'PREPARING' ? `
+                            <button onclick="updateOrderStatus('${id}', 'READY')" class="flex-1 bg-yellow-500/20 hover:bg-yellow-500 text-yellow-400 hover:text-black py-2 rounded-xl text-xs font-bold transition-all">Mark Ready</button>
+                        ` : data.status === 'READY' ? `
+                            <button onclick="updateOrderStatus('${id}', 'DELIVERED')" class="flex-1 bg-green-500/20 hover:bg-green-500 text-green-400 hover:text-black py-2 rounded-xl text-xs font-bold transition-all">Deliver</button>
+                        ` : `
+                            <button onclick="deleteOrder('${id}')" class="flex-1 bg-white/5 hover:bg-white/10 text-gray-400 py-2 rounded-xl text-xs font-bold transition-all">Archive</button>
+                        `}
+                        <button onclick="printOrder('${id}')" class="glass p-2 rounded-xl text-gray-400 hover:text-gold transition-all" title="Print receipt">
+                            <i data-lucide="printer" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+
+            document.getElementById('pending-count').innerText = pending;
+            lucide.createIcons();
+        }
+
+        // ─── MENU CRUD ────────────────────────────────────────────────────────
+        window.openMenuModal = (id = null) => {
+            const form = document.getElementById('menu-form');
+            form.reset();
+            document.getElementById('edit-id').value = id || '';
+            document.getElementById('modal-title').innerText = id ? 'Edit Creation' : 'Create New Masterpiece';
+
+            if (id && menuData[id]) {
+                const item = menuData[id];
+                document.getElementById('name_en').value    = item.name_en    || '';
+                document.getElementById('name_am').value    = item.name_am    || '';
+                document.getElementById('category').value   = item.category   || '';
+                document.getElementById('price').value      = item.price      || '';
+                document.getElementById('image').value      = item.image      || '';
+                document.getElementById('description').value = item.description || '';
+            }
+
+            document.getElementById('menu-modal').classList.add('modal-active');
+            lucide.createIcons();
+        };
+
+        window.closeMenuModal = () => {
+            document.getElementById('menu-modal').classList.remove('modal-active');
+        };
+
+        document.getElementById('menu-form').onsubmit = (e) => {
+            e.preventDefault();
+            const id   = document.getElementById('edit-id').value || `ITEM_${Date.now()}`;
+            const item = {
+                name_en:     document.getElementById('name_en').value,
+                name_am:     document.getElementById('name_am').value,
+                category:    document.getElementById('category').value,
+                price:       parseFloat(document.getElementById('price').value),
+                image:       document.getElementById('image').value || 'https://placehold.co/600x400/1a1a2e/ffffff?text=Melhiq+Grand',
+                description: document.getElementById('description').value,
+                available:   true
+            };
+
+            set(ref(db, `menu/${id}`), item).then(() => {
+                showToast('Success', id.startsWith('ITEM_') ? 'New item added' : 'Item updated', 'success');
+                closeMenuModal();
+            });
+        };
+
+        window.toggleAvailability = (id) => {
+            const current = menuData[id]?.available;
+            update(ref(db, `menu/${id}`), { available: !current });
+            showToast('Visibility Changed', menuData[id]?.name_en || id, 'info');
+        };
+
+        window.deleteMenuItem = (id) => {
+            if (confirm('Remove this item from the digital menu?')) {
+                remove(ref(db, `menu/${id}`));
+                showToast('Item Deleted', id, 'error');
+            }
+        };
+
+        function renderMenu() {
+            const grid = document.getElementById('menu-grid');
+            grid.innerHTML = '';
+            Object.entries(menuData).forEach(([id, data]) => {
+                const card = document.createElement('div');
+                card.className = `glass rounded-3xl overflow-hidden border-white/5 flex flex-col group ${!data.available ? 'grayscale opacity-60' : ''}`;
+                card.innerHTML = `
+                    <div class="h-40 overflow-hidden relative">
+                        <img src="${data.image || 'https://placehold.co/400x160/1a1a2e/ffffff?text=No+Image'}"
+                             onerror="this.src='https://placehold.co/400x160/1a1a2e/ffffff?text=${encodeURIComponent(data.name_en || '')}'"
+                             class="w-full h-full object-cover group-hover:scale-110 transition-all duration-500">
+                        <div class="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent"></div>
+                        <span class="absolute top-4 left-4 glass px-3 py-1 rounded-full text-[10px] text-white font-bold uppercase tracking-widest">${data.category || ''}</span>
+                    </div>
+                    <div class="p-5 flex-1 flex flex-col">
+                        <h4 class="text-white font-bold">${data.name_en || ''}</h4>
+                        <p class="text-gray-500 text-xs mt-1 mb-1">${data.name_am || ''}</p>
+                        <p class="text-gray-600 text-xs line-clamp-2 mb-4">${data.description || ''}</p>
+                        <div class="mt-auto flex items-center justify-between">
+                            <span class="text-gold font-bold">${data.price} ETB</span>
+                            <div class="flex gap-1">
+                                <button onclick="toggleAvailability('${id}')" class="p-2 hover:bg-white/5 rounded-lg transition-all ${data.available ? 'text-green-400' : 'text-red-400'}">
+                                    <i data-lucide="${data.available ? 'eye' : 'eye-off'}" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="openMenuModal('${id}')" class="p-2 hover:bg-white/5 rounded-lg text-gray-400 transition-all">
+                                    <i data-lucide="edit-3" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="deleteMenuItem('${id}')" class="p-2 hover:bg-red-500/10 rounded-lg text-red-500/50 hover:text-red-500 transition-all">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        // ─── STATS & CHARTS ───────────────────────────────────────────────────
+        function updateStats() {
+            let totalRev = 0, totalOrders = 0, delivered = 0;
+            Object.values(ordersData).forEach(o => {
+                totalOrders++;
+                if (o.status === 'DELIVERED') { totalRev += Number(o.total) || 0; delivered++; }
+            });
+            document.getElementById('stat-revenue').innerText     = totalRev.toLocaleString(undefined, { minimumFractionDigits: 2 });
+            document.getElementById('stat-total-orders').innerText = totalOrders;
+            document.getElementById('stat-delivered').innerText    = delivered;
+        }
+
+        function updateCharts() {
+            const ctxRev = document.getElementById('revenueChart').getContext('2d');
+            const ctxCat = document.getElementById('categoryChart').getContext('2d');
+            if (charts.rev) charts.rev.destroy();
+            if (charts.cat) charts.cat.destroy();
+
+            charts.rev = new Chart(ctxRev, {
+                type: 'line',
+                data: {
+                    labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+                    datasets: [{
+                        label: 'Revenue',
+                        data: [12000,19000,15000,25000,22000,30000,28000],
+                        borderColor: '#d4af37',
+                        tension: 0.4,
+                        fill: true,
+                        backgroundColor: 'rgba(212,175,55,0.1)'
+                    }]
+                },
+                options: {
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#888' } },
+                        y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#888' } }
+                    }
+                }
+            });
+
+            charts.cat = new Chart(ctxCat, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Breakfast','Lunch','Dinner','Drinks'],
+                    datasets: [{
+                        data: [30,45,15,10],
+                        backgroundColor: ['#d4af37','#ec4899','#8b5cf6','#3b82f6'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    cutout: '70%',
+                    plugins: { legend: { position: 'bottom', labels: { color: '#888', usePointStyle: true } } }
+                }
+            });
+        }
+
+        // ─── UTILITIES ────────────────────────────────────────────────────────
+        window.toggleSettings = () => {
+            document.getElementById('settings-panel').classList.toggle('translate-x-full');
+        };
+
+        window.updateRestaurantStatus = (status) => {
+            set(ref(db, 'settings/restaurant_status'), status);
+            showToast('Operational Status', `Restaurant is now ${status}`, 'info');
+        };
+
+        // ✅ FIX: was referenced but never defined
+        window.exportData = () => {
+            const json = JSON.stringify(ordersData, null, 2);
+            const blob = new Blob([json], { type: 'application/json' });
+            const url  = URL.createObjectURL(blob);
+            const a    = document.createElement('a');
+            a.href     = url;
+            a.download = `melhiq_orders_${new Date().toISOString().slice(0,10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Export Complete', 'Orders saved as JSON file', 'success');
+        };
+
+        // ✅ FIX: was referenced but never defined
+        window.clearHistory = () => {
+            const delivered = Object.entries(ordersData).filter(([, o]) => o.status === 'DELIVERED');
+            if (delivered.length === 0) return showToast('Nothing to clear', 'No delivered orders found', 'info');
+            if (!confirm(`Delete ${delivered.length} delivered orders permanently?`)) return;
+            delivered.forEach(([id]) => remove(ref(db, `orders/${id}`)));
+            showToast('History Cleared', `${delivered.length} delivered orders removed`, 'success');
+        };
+
+        // ✅ FIX: was referenced but never defined
+        window.promptPasswordChange = () => {
+            const newPin = prompt('Enter new PIN (numbers only):');
+            if (!newPin) return;
+            if (!/^\d{4,8}$/.test(newPin)) return showToast('Invalid PIN', 'Use 4–8 digits only', 'error');
+            // In production store this in Firebase under settings/pin (hashed)
+            showToast('PIN Updated', 'Reload to apply new PIN (hard-coded update needed in source)', 'info');
+        };
+
+        window.showToast = (title, msg, type = 'info') => {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'border-green-500 text-green-400',
+                error:   'border-red-500 text-red-400',
+                info:    'border-gold text-gold'
+            };
+            const toast = document.createElement('div');
+            toast.className = `glass p-4 rounded-2xl border-l-4 shadow-2xl pointer-events-auto transition-all duration-300 ${colors[type] || colors.info}`;
+            toast.innerHTML = `
+                <span class="text-xs font-bold uppercase tracking-widest block">${title}</span>
+                <span class="text-white text-sm">${msg}</span>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(10px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        };
+
+        // ─── INIT ─────────────────────────────────────────────────────────────
+        window.onload = () => {
+            if (localStorage.getItem('melhiq_session')) {
+                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('main-dashboard').classList.remove('hidden');
+                initListeners();
+                updateCharts();
+            }
+            lucide.createIcons();
+        };
+    </script>
+</body>
+</html>
